@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #FFFFFF;
+  --foreground: #25232A;
+  --brand-pink: #EEC0C8;
+  --brand-surface: #FAF1F3;
+  --brand-rose: #9B6672;
+  --brand-dark: #25232A;
+  --brand-muted: #77727A;
+  --brand-border: #EEE7E9;
+  --brand-success: #238568;
+  --brand-warning: #C58A35;
+  --brand-danger: #C65D69;
+  --brand-info: #557DA8;
+  --radius: 0.5rem;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-feature-settings: "rlig" 1, "calt" 1, "tnum" 1;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #FAF1F3;
+}
+::-webkit-scrollbar-thumb {
+  background: #EEC0C8;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9B6672;
+}
+
+/* Tabular figures for data tables and KPI */
+.font-tnum {
+  font-variant-numeric: tabular-nums;
+}
