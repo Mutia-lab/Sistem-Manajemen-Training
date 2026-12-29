@@ -4,6 +4,7 @@ import {
   formatDate,
   resolveTrainingOutcome,
 } from "@/lib/utils";
+import { syncIndonesianHolidays } from "@/lib/indonesian-holidays";
 
 export interface TrainingReminderItem {
   history_id: string;
@@ -37,6 +38,7 @@ export async function syncRemainingOneDayTrainingNotifications(
   syncPromise = (async () => {
     const reminders: TrainingReminderItem[] = [];
     try {
+      await syncIndonesianHolidays();
       const now = new Date();
       const todayStr = formatLocalIsoDate(now);
       const tomorrow = new Date(

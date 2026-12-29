@@ -15,6 +15,7 @@ import {
   getEmployeeStatusOrderRank,
 } from "@/lib/utils";
 import { stripAssessmentTag, preserveAssessmentTag } from "@/lib/training-assessment";
+import { syncIndonesianHolidays } from "@/lib/indonesian-holidays";
 import {
   ArrowLeft,
   Calendar,
@@ -134,6 +135,7 @@ export default function BatchDetailPage({
   const loadBatchData = useCallback(async () => {
     setLoading(true);
     try {
+      await syncIndonesianHolidays();
       const { data: batchData, error: batchErr } = await supabase
         .from("training_batches")
         .select("*")
@@ -168,8 +170,41 @@ export default function BatchDetailPage({
 
       if (histErr) throw histErr;
 
+      const agentIds = Array.from(
+        new Set((historyData || []).map((h: any) => h.agent_id).filter(Boolean))
+      );
+      const sickPermDatesMap = new Map<string, string[]>();
+      if (agentIds.length > 0) {
+        const { data: attData } = await supabase
+          .from("attendance")
+          .select("agent_id, attendance_date")
+          .in("agent_id", agentIds)
+          .in("status", ["sick", "permission"]);
+        (attData || []).forEach((a: any) => {
+          if (!a.agent_id || !a.attendance_date) return;
+          const list = sickPermDatesMap.get(a.agent_id) || [];
+          list.push(String(a.attendance_date).split("T")[0]);
+          sickPermDatesMap.set(a.agent_id, list);
+        });
+      }
+
       const mapped: AgentRosterItem[] = (historyData || []).map((h: any) => {
         const outcome = resolveTrainingOutcome(h.training_status, h.final_result, h.outcome_notes);
+        const startStr = h.start_date ? String(h.start_date).split("T")[0] : batchData.start_date;
+        const agentSickPerm = (sickPermDatesMap.get(h.agent_id) || []).filter(
+          (d) => !startStr || d >= startStr
+        );
+        const isTerminal =
+          outcome.final_result === "passed" ||
+          outcome.final_result === "failed" ||
+          outcome.final_result === "resigned" ||
+          outcome.training_status === "withdrawn";
+        const computedEnd =
+          !isTerminal && startStr
+            ? calculateTrainingEndDate(startStr, batchData.duration_days || 14, {
+                excludedDates: agentSickPerm,
+              })
+            : h.end_date;
         return {
           history_id: h.id,
           agent_id: h.agents?.id || h.agent_id,
@@ -178,7 +213,7 @@ export default function BatchDetailPage({
           phone: h.agents?.phone || null,
           email: h.agents?.email || null,
           start_date: h.start_date,
-          end_date: h.end_date,
+          end_date: computedEnd && computedEnd !== "-" ? computedEnd : h.end_date,
           training_status: outcome.training_status,
           final_result: outcome.final_result,
           final_score: h.final_score,

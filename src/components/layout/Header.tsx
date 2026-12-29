@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/context";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { syncRemainingOneDayTrainingNotifications } from "@/lib/training-reminders";
+import { syncIndonesianHolidays } from "@/lib/indonesian-holidays";
 
 export function Header() {
   const pathname = usePathname();
@@ -29,6 +30,7 @@ export function Header() {
     }
 
     async function loadNotifications() {
+      await syncIndonesianHolidays();
       await syncRemainingOneDayTrainingNotifications(supabase);
       const { count } = await supabase
         .from("notifications")

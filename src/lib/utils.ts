@@ -1,6 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { getActiveLocale } from "@/lib/i18n/types";
+import { isIndonesianNationalHoliday } from "@/lib/indonesian-holidays";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -237,6 +238,13 @@ export function calculateTrainingEndDate(
         continue;
       }
 
+      // Tanggal Merah (Libur Nasional & Internasional Indonesia) TIDAK DIHITUNG
+      // Cuti Bersama tetap masuk (tidak masuk daftar isIndonesianNationalHoliday)
+      if (isIndonesianNationalHoliday(dateStr)) {
+        curr.setDate(curr.getDate() + 1);
+        continue;
+      }
+
       // Hari izin sakit / izin penuh yang spesifik TIDAK DIHITUNG
       if (excludedSet.has(dateStr)) {
         curr.setDate(curr.getDate() + 1);
@@ -281,6 +289,7 @@ export function getTrainingScheduleBreakdown(
   endDate: string;
   effectiveDays: number;
   sundaysCount: number;
+  holidaysCount: number;
   excludedCount: number;
   totalCalendarDays: number;
 } {
@@ -291,6 +300,7 @@ export function getTrainingScheduleBreakdown(
       endDate: "-",
       effectiveDays: effectiveDays || 14,
       sundaysCount: 0,
+      holidaysCount: 0,
       excludedCount: 0,
       totalCalendarDays: 0,
     };
@@ -304,10 +314,17 @@ export function getTrainingScheduleBreakdown(
   const endD = new Date(ey, em - 1, ed);
 
   let sundaysCount = 0;
+  let holidaysCount = 0;
   const curr = new Date(startD);
   while (curr <= endD) {
+    const cy = curr.getFullYear();
+    const cm = String(curr.getMonth() + 1).padStart(2, "0");
+    const cd = String(curr.getDate()).padStart(2, "0");
+    const dateStr = `${cy}-${cm}-${cd}`;
     if (curr.getDay() === 0) {
       sundaysCount++;
+    } else if (isIndonesianNationalHoliday(dateStr)) {
+      holidaysCount++;
     }
     curr.setDate(curr.getDate() + 1);
   }
@@ -321,21 +338,38 @@ export function getTrainingScheduleBreakdown(
     endDate,
     effectiveDays,
     sundaysCount,
+    holidaysCount,
     excludedCount,
     totalCalendarDays,
   };
 }
 
 /**
- * Menghitung jumlah hari masuk efektif antara startDate dan endDate (Hari Minggu tidak dihitung).
+ * Menghitung jumlah hari masuk efektif antara startDate dan endDate
+ * (Hari Minggu, Tanggal Merah Libur Nasional, serta tanggal Sakit/Izin tidak dihitung; Cuti Bersama tetap masuk).
  */
 export function countEffectiveTrainingDays(
   startDate: string | Date | null | undefined,
   endDate: string | Date | null | undefined,
-  additionalExcludedDays: number = 0
+  additionalExcludedOrOptions:
+    | number
+    | { additionalExcludedDays?: number; excludedDates?: (string | Date)[] } = 0
 ): number {
   if (!startDate || !endDate) return 0;
   try {
+    const additionalExcludedDays =
+      typeof additionalExcludedOrOptions === "number"
+        ? additionalExcludedOrOptions
+        : additionalExcludedOrOptions?.additionalExcludedDays || 0;
+    const excludedSet = new Set<string>(
+      typeof additionalExcludedOrOptions === "object" &&
+      additionalExcludedOrOptions?.excludedDates
+        ? additionalExcludedOrOptions.excludedDates.map((d) =>
+            typeof d === "string" ? d.split("T")[0] : d.toISOString().split("T")[0]
+          )
+        : []
+    );
+
     const startStr =
       typeof startDate === "string"
         ? startDate.split("T")[0]
@@ -358,7 +392,15 @@ export function countEffectiveTrainingDays(
     let guard = 0;
     while (curr <= endD && guard < 366) {
       guard++;
-      if (curr.getDay() !== 0) {
+      const cy = curr.getFullYear();
+      const cm = String(curr.getMonth() + 1).padStart(2, "0");
+      const cd = String(curr.getDate()).padStart(2, "0");
+      const dateStr = `${cy}-${cm}-${cd}`;
+      if (
+        curr.getDay() !== 0 &&
+        !isIndonesianNationalHoliday(dateStr) &&
+        !excludedSet.has(dateStr)
+      ) {
         workingDays++;
       }
       curr.setDate(curr.getDate() + 1);

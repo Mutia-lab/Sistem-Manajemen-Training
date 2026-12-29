@@ -8,7 +8,6 @@ import {
   compareEmployeeIdDesc,
   resolveTrainingOutcome,
   getEmployeeStatusOrderRank,
-  formatDate,
 } from "@/lib/utils";
 import { getSpecialTeamLabel, isSpecialTeamRecord } from "@/lib/team-headcount";
 import {
@@ -949,20 +948,10 @@ export default function AssetsPage() {
                                 <span
                                   key={a.asset_id}
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF1F3] border border-[#EEC0C8]/60 text-[11px] text-[#25232A]"
-                                  title={
-                                    a.assigned_date
-                                      ? `${tr("Tanggal Terima")}: ${formatDate(a.assigned_date)}`
-                                      : undefined
-                                  }
                                 >
                                   <span className="font-semibold">
                                     {it?.asset_name || tr("Aset")}
                                   </span>
-                                  {a.serial_number && (
-                                    <span className="text-[10px] text-[#77727A] font-mono">
-                                      ({a.serial_number})
-                                    </span>
-                                  )}
                                 </span>
                               );
                             })}
@@ -1177,44 +1166,6 @@ export default function AssetsPage() {
                           {tr("Sisa Stok")}: {availableForPick}
                         </span>
                       </label>
-
-                      {draft.checked && (
-                        <div className="mt-3 pt-3 border-t border-[#EEE7E9] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block text-[10px] font-semibold text-[#77727A] mb-1">
-                              {tr("No. Seri / Kode Unit")}
-                            </label>
-                            <input
-                              type="text"
-                              value={draft.serial_number}
-                              onChange={(e) =>
-                                setDraftAssignments((prev) => ({
-                                  ...prev,
-                                  [it.id]: { ...draft, serial_number: e.target.value },
-                                }))
-                              }
-                              placeholder="SN-12345"
-                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#EEE7E9] bg-white focus:outline-none focus:border-[#EEC0C8]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-semibold text-[#77727A] mb-1">
-                              {tr("Tanggal Terima")}
-                            </label>
-                            <input
-                              type="date"
-                              value={draft.assigned_date}
-                              onChange={(e) =>
-                                setDraftAssignments((prev) => ({
-                                  ...prev,
-                                  [it.id]: { ...draft, assigned_date: e.target.value },
-                                }))
-                              }
-                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#EEE7E9] bg-white focus:outline-none focus:border-[#EEC0C8]"
-                            />
-                          </div>
-                        </div>
-                      )}
                     </div>
                   );
                 })

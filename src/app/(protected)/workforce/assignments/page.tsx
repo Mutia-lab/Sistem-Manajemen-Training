@@ -312,7 +312,8 @@ export default function AssignmentsPage() {
           notes,
           agents (
             employee_id,
-            full_name
+            full_name,
+            employment_status
           ),
           teams (
             team_code,
@@ -330,7 +331,8 @@ export default function AssignmentsPage() {
         query,
         supabase
           .from("agent_training_history")
-          .select("agent_id, end_date, training_status, final_result, outcome_notes"),
+          .select("agent_id, end_date, training_status, final_result, outcome_notes, created_at")
+          .order("created_at", { ascending: false }),
         supabase
           .from("agent_team_assignments")
           .select("agent_id, notes, teams(team_code, team_name)"),
@@ -340,18 +342,30 @@ export default function AssignmentsPage() {
       const data = assignRes.data;
 
       const graduatedAgentIds = new Set<string>();
+      const excludedAgentIds = new Set<string>();
       const graduationEndDateMap = new Map<string, string>();
+      const seenHistAgentIds = new Set<string>();
       (histRes.data || []).forEach((h: any) => {
+        if (!h.agent_id || seenHistAgentIds.has(h.agent_id)) return;
+        seenHistAgentIds.add(h.agent_id);
         const outcome = resolveTrainingOutcome(
           h.training_status,
           h.final_result,
           h.outcome_notes
         );
-        if (outcome.final_result === "passed" && h.agent_id) {
+        if (outcome.final_result === "passed") {
           graduatedAgentIds.add(h.agent_id);
+          excludedAgentIds.add(h.agent_id);
           if (h.end_date && !graduationEndDateMap.has(h.agent_id)) {
             graduationEndDateMap.set(h.agent_id, h.end_date);
           }
+        } else if (
+          outcome.final_result === "failed" ||
+          outcome.final_result === "repeat_batch" ||
+          outcome.final_result === "resigned" ||
+          outcome.training_status === "withdrawn"
+        ) {
+          excludedAgentIds.add(h.agent_id);
         }
       });
 
@@ -368,7 +382,16 @@ export default function AssignmentsPage() {
       });
 
       if (data) {
-        const mapped: AssignmentRow[] = data.map((a: any) => {
+        const mapped: AssignmentRow[] = data
+          .filter((a: any) => {
+            const empStatus = a.agents?.employment_status;
+            if (empStatus && empStatus !== "active") return false;
+            if (excludedAgentIds.has(a.agent_id)) return false;
+            const manualOverride = extractCategoryOverride(a.notes);
+            if (manualOverride === "lulus") return false;
+            return true;
+          })
+          .map((a: any) => {
           const manualOverride = extractCategoryOverride(a.notes);
           const isGraduated = graduatedAgentIds.has(a.agent_id);
           const isFreeAgent = Boolean(
@@ -477,8 +500,11 @@ export default function AssignmentsPage() {
         .order("created_at", { ascending: false });
 
       const historyMap = new Map<string, { history_id: string; batch_code: string | null }>();
+      const excludedCandidateIds = new Set<string>();
+      const seenCandidateHistIds = new Set<string>();
       (trainingHistories || []).forEach((h: any) => {
-        if (historyMap.has(h.agent_id)) return;
+        if (!h.agent_id || seenCandidateHistIds.has(h.agent_id)) return;
+        seenCandidateHistIds.add(h.agent_id);
         const outcome = resolveTrainingOutcome(
           h.training_status,
           h.final_result,
@@ -486,8 +512,19 @@ export default function AssignmentsPage() {
         );
         if (
           outcome.final_result === "passed" ||
+          outcome.final_result === "failed" ||
+          outcome.final_result === "repeat_batch" ||
+          outcome.final_result === "resigned" ||
+          outcome.training_status === "withdrawn"
+        ) {
+          excludedCandidateIds.add(h.agent_id);
+          return;
+        }
+        if (
           outcome.final_result === "tandem_recommended" ||
-          outcome.final_result === "tandem"
+          outcome.final_result === "tandem_not_recommended" ||
+          outcome.final_result === "tandem" ||
+          outcome.training_status === "tandem"
         ) {
           historyMap.set(h.agent_id, {
             history_id: h.id,
@@ -496,9 +533,9 @@ export default function AssignmentsPage() {
         }
       });
 
-      // Available agents = active agents without active assignment
+      // Available agents = active tandem agents without active assignment
       const available: AvailableCandidate[] = (activeAgents || [])
-        .filter((ag) => !assignedAgentIds.has(ag.id))
+        .filter((ag) => !assignedAgentIds.has(ag.id) && !excludedCandidateIds.has(ag.id))
         .map((ag) => {
           const hist = historyMap.get(ag.id);
           return {

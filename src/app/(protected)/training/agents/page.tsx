@@ -1072,7 +1072,6 @@ export default function AgentsMasterPage() {
                 )}
                 <th className="py-3 px-4">{tr("Employee ID & Nama")}</th>
                 <th className="py-3 px-4">{tr("Kontak")}</th>
-                <th className="py-3 px-4">{tr("Status Kepegawaian")}</th>
                 <th className="py-3 px-4">{tr("Status Pelatihan")}</th>
                 <th className="py-3 px-4">{tr("Hasil Pelatihan")}</th>
                 <th className="py-3 px-4">{tr("Tim Operasional")}</th>
@@ -1082,13 +1081,13 @@ export default function AgentsMasterPage() {
             <tbody className="divide-y divide-[#EEE7E9] text-[#25232A]">
               {loading ? (
                 <tr>
-                  <td colSpan={selectionMode ? 8 : 7} className="py-8 text-center text-[#77727A]">
+                  <td colSpan={selectionMode ? 7 : 6} className="py-8 text-center text-[#77727A]">
                     {tr("Memuat data agent...")}
                   </td>
                 </tr>
               ) : filteredAgents.length === 0 ? (
                 <tr>
-                  <td colSpan={selectionMode ? 8 : 7} className="py-8 text-center text-[#77727A]">
+                  <td colSpan={selectionMode ? 7 : 6} className="py-8 text-center text-[#77727A]">
                     {tr("Tidak ada data agent yang sesuai.")}
                   </td>
                 </tr>
@@ -1127,9 +1126,6 @@ export default function AgentsMasterPage() {
                     <td className="py-3 px-4 text-[#77727A]">
                       <div>{agent.phone || "-"}</div>
                       <div className="text-[10px]">{agent.email || ""}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusBadge status={agent.employment_status} />
                     </td>
                     <td className="py-3 px-4">
                       {(agent.current_team || "").trim().toUpperCase() !== "TRAINING" &&
